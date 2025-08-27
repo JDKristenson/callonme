@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Moderator Console</title>
+  <style>
+    body { font-family: sans-serif; }
+    .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+    #questions { list-style-type: none; padding: 0; }
+    .question { border: 1px solid #ccc; border-radius: 5px; padding: 10px; margin-bottom: 10px; display: flex; align-items: center; }
+    .question input[type="checkbox"] { margin-right: 10px; }
+    .question.urgent { border-color: red; }
+    .question.raise-hand { border-color: orange; }
+    .question.pinned { background-color: #f0f8ff; }
+    .controls { margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Moderator Console</h1>
+    <div class="controls">
+        <button id="pin-btn">Pin</button>
+        <button id="delete-btn">Delete</button>
+        <button id="merge-btn">Merge</button>
+    </div>
+    <ul id="questions"></ul>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const eventId = new URLSearchParams(window.location.search).get('event');
+    if (!eventId) {
+      document.querySelector('.container').innerHTML = '<h1>Error: Event ID not found.</h1>';
+    }
+
+    const socket = io();
+    const questionsList = document.getElementById('questions');
+    const pinBtn = document.getElementById('pin-btn');
+    const deleteBtn = document.getElementById('delete-btn');
+    const mergeBtn = document.getElementById('merge-btn');
+
+    const renderQuestions = (questions) => {
+        questionsList.innerHTML = '';
+        questions.sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+        questions.sort((a,b) => (b.pinned || false) - (a.pinned || false));
+
+        questions.forEach(q => {
+            const item = document.createElement('li');
+            item.classList.add('question');
+            if (q.urgent) item.classList.add('urgent');
+            if (q.raiseHand) item.classList.add('raise-hand');
+            if (q.pinned) item.classList.add('pinned');
+            item.dataset.id = q.id;
+
+            item.innerHTML = `
+                <input type="checkbox" data-id="${q.id}">
+                <div>
+                    <p>${q.question}</p>
+                    <small>${new Date(q.timestamp).toLocaleTimeString()}</small>
+                </div>
+            `;
+            questionsList.appendChild(item);
+        });
+    };
+
+    const getSelectedQuestions = () => {
+        return Array.from(questionsList.querySelectorAll('input[type="checkbox"]:checked'))
+            .map(cb => cb.dataset.id);
+    };
+
+    pinBtn.addEventListener('click', () => {
+        const selectedIds = getSelectedQuestions();
+        if (selectedIds.length !== 1) {
+            alert('Please select exactly one question to pin/unpin.');
+            return;
+        }
+        socket.emit('pin_question', { eventId, questionId: selectedIds[0] });
+    });
+
+    deleteBtn.addEventListener('click', () => {
+        const selectedIds = getSelectedQuestions();
+        if (selectedIds.length === 0) {
+            alert('Please select at least one question to delete.');
+            return;
+        }
+        selectedIds.forEach(questionId => {
+            socket.emit('delete_question', { eventId, questionId });
+        });
+    });
+
+    mergeBtn.addEventListener('click', () => {
+        const selectedIds = getSelectedQuestions();
+        if (selectedIds.length < 2) {
+            alert('Please select at least two questions to merge.');
+            return;
+        }
+        socket.emit('merge_questions', { eventId, questionIds: selectedIds });
+    });
+
+    socket.on('connect', () => {
+      socket.emit('join_event', eventId);
+    });
+
+    socket.on('new_question', (question) => {
+      fetch(`/events/${eventId}`).then(res => res.json()).then(event => renderQuestions(event.questions));
+    });
+
+    socket.on('event_updated', (event) => {
+      renderQuestions(event.questions);
+    });
+
+    // Fetch existing questions on load
+    fetch(`/events/${eventId}`)
+      .then(res => res.json())
+      .then(event => {
+        renderQuestions(event.questions);
+      });
+  </script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Event Created</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    #qr-code { margin: 20px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Event Created!</h1>
+    <p>Scan the QR code to join as an attendee.</p>
+    <div id="qr-code"></div>
+    <p>
+      <a id="attendee-link" href="#">Attendee Link</a>
+    </p>
+    <p>
+      <a id="moderator-link" href="#">Moderator Link</a>
+    </p>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const eventId = new URLSearchParams(window.location.search).get('event');
+    if (!eventId) {
+      document.querySelector('.container').innerHTML = '<h1>Error: Event ID not found.</h1>';
+    }
+
+    const attendeeUrl = `/index.html?event=${eventId}`;
+    const moderatorUrl = `/moderator.html?event=${eventId}`;
+
+    document.getElementById('attendee-link').href = attendeeUrl;
+    document.getElementById('moderator-link').href = moderatorUrl;
+
+    const qrCodeContainer = document.getElementById('qr-code');
+
+    const socket = io();
+    socket.on('connect', () => {
+        socket.emit('generate_qr_code', window.location.origin + attendeeUrl);
+    });
+
+    socket.on('qr_code', (qrCodeDataUrl) => {
+        const img = document.createElement('img');
+        img.src = qrCodeDataUrl;
+        qrCodeContainer.appendChild(img);
+    });
+  </script>
+</body>
+</html>

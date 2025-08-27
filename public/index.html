@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AudiencePulse</title>
+  <style>
+    body { font-family: sans-serif; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    textarea { width: 100%; height: 100px; margin-bottom: 10px; }
+    button { width: 100%; padding: 10px; }
+    .checkbox-container { margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AudiencePulse</h1>
+    <p>Submit your question or comment below.</p>
+    <textarea id="question" placeholder="Type your question here..."></textarea>
+    <div class="checkbox-container">
+      <label>
+        <input type="checkbox" id="urgent"> Mark as Urgent
+      </label>
+    </div>
+    <button id="raiseHand">Raise Hand</button>
+    <button id="submit">Submit</button>
+    <p id="message"></p>
+  </div>
+
+  <script>
+    const eventId = new URLSearchParams(window.location.search).get('event');
+    if (!eventId) {
+      document.querySelector('.container').innerHTML = '<h1>Error: Event ID not found.</h1><p>Please use the QR code or link provided by the event organizer.</p>';
+    }
+
+    const questionInput = document.getElementById('question');
+    const urgentCheckbox = document.getElementById('urgent');
+    const raiseHandButton = document.getElementById('raiseHand');
+    const submitButton = document.getElementById('submit');
+    const message = document.getElementById('message');
+
+    const submitQuestion = async (isRaiseHand = false) => {
+      const question = isRaiseHand ? 'Raise Hand' : questionInput.value;
+      const urgent = urgentCheckbox.checked;
+
+      if (!question && !isRaiseHand) {
+        message.textContent = 'Please enter a question.';
+        return;
+      }
+
+      try {
+        const response = await fetch(`/events/${eventId}/questions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question, urgent, raiseHand: isRaiseHand }),
+        });
+
+        if (response.ok) {
+          message.textContent = 'Your input has been submitted!';
+          questionInput.value = '';
+          urgentCheckbox.checked = false;
+        } else {
+          message.textContent = 'Error submitting your input. Please try again.';
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        message.textContent = 'An unexpected error occurred. Please try again.';
+      }
+    };
+
+    submitButton.addEventListener('click', () => submitQuestion(false));
+    raiseHandButton.addEventListener('click', () => submitQuestion(true));
+  </script>
+</body>
+</html>
